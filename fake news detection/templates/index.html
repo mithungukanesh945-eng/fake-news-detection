@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>Truth News Detection | The Guard Sentinel</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <!-- ThreeJS CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Leaflet CSS & JS CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts & Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "error": "#ffb4ab",
+                        "error-container": "#93000a",
+                        "secondary": "#43ecdb",
+                        "secondary-container": "#00cfbf",
+                        "primary": "#adc7ff",
+                        "primary-container": "#4a8eff",
+                        "outline-variant": "#414754",
+                        "surface-container-low": "#131a33",
+                        "surface": "#0a122a",
+                        "surface-container": "#171e37",
+                        "background": "#0a122a",
+                        "on-background": "#dbe1ff",
+                        "on-surface": "#dbe1ff",
+                        "on-surface-variant": "#c1c6d7",
+                        "outline": "#8b90a0"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0a122a;
+            color: #dbe1ff;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        
+        .glow-teal {
+            box-shadow: 0 0 12px rgba(0, 209, 193, 0.2);
+            border: 1px solid #00cfbf !important;
+        }
+
+        .scanning-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #43ecdb, transparent);
+            top: 0;
+            animation: scan 2s linear infinite;
+            z-index: 10;
+            display: none;
+        }
+
+        .scanning .scanning-line {
+            display: block;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        /* Screen Transitions */
+        .app-screen {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .app-screen.active {
+            display: block;
+            opacity: 1;
+        }
+
+        /* Nav Item Active Style */
+        .nav-item.active {
+            color: #43ecdb;
+        }
+
+        .nav-item.active span.material-symbols-outlined {
+            font-variation-settings: 'FILL' 1;
+        }
+
+        .terminal-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .terminal-scroll::-webkit-scrollbar-thumb {
+            background: #414754;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Top AppBar (Common for Dashboard/Intel/Profile) -->
+    <header id="common-header" class="hidden fixed top-0 w-full z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant flex items-center justify-between px-6 md:px-12 h-16">
+        <div class="flex items-center gap-4">
+            <div class="w-8 h-8 rounded-full overflow-hidden bg-surface-container border border-outline cursor-pointer" onclick="switchScreen('profile')">
+                <img id="app-avatar-lbl" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDwr4SUYxAg6m8fL_Q3f4Le5u9OI7_k-7pjUY0tQ8fsWRaK-Uvy4cdv2tZzgZFeMomNYMGxJDYxHGB5fbiEu89QUUOFhyT6w95ZMj3x6tSpTO-0wbdE_ImPMd-tt-W96Bk6xfRxgdSwFnghSip5p778ZlfvGRL4tREitbYIB-3IupoB-9gfcedhH0hRcskr2-F8ztX6kUNI3dql6bt1lnP2ihBdHVeT6u6CTJFaY3KTMGLAIOB0h5lp7r7LDn22l6ZbYH0i2wzfR012">
+            </div>
+            <span class="font-headline-sm text-lg md:text-xl font-bold tracking-tight text-primary">TRUTH NEWS DETECTION</span>
+        </div>
+        <div class="flex items-center gap-sm">
+            <button class="w-10 h-10 flex items-center justify-center rounded-full text-secondary hover:bg-surface-container-highest transition-colors">
+                <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dark_mode</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN SCREEN CONTAINER -->
+    <div class="flex-grow">
+        
+        <!-- SCREEN 1: ONBOARDING -->
+        <section id="screen-onboarding" class="app-screen active min-h-screen flex flex-col items-center justify-center relative px-6 py-12">
+            <div class="relative z-20 max-w-4xl w-full flex flex-col items-center text-center">
+                <!-- 3D Animation Logo Canvas Container -->
+                <div id="threejs-container-logo" class="w-full h-80 bg-transparent mb-6"></div>
+                
+                <div class="space-y-4">
+                    <p class="font-label-caps text-xs text-secondary tracking-[0.2em] font-mono">OPERATIONAL STATUS: ACTIVE</p>
+                    <h1 class="text-4xl md:text-5xl font-bold text-on-surface">Welcome to <span class="text-primary-container">the Guard</span></h1>
+                    <p class="text-md md:text-lg text-on-surface-variant max-w-xl mx-auto">
+                        Identifying synthetic patterns and misinformation markers in real-time through advanced neural verification protocols.
+                    </p>
+                </div>
+                
+                <div class="mt-8 flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+                    <button onclick="switchScreen('dashboard')" class="px-8 py-3 bg-primary-container text-on-primary-container font-semibold rounded-lg hover:shadow-[0_0_20px_rgba(74,142,255,0.4)] transition-all duration-200">
+                        Get Started
+                    </button>
+                    <button class="px-8 py-3 border border-secondary text-secondary font-semibold rounded-lg hover:bg-secondary/5 transition-all duration-200">
+                        View Specs
+                    </button>
+                </div>
+                
+                <!-- Specs Grid -->
+                <div class="mt-12 grid grid-cols-2 md:grid-cols-4 gap-4 w-full opacity-60">
+                    <div class="border border-outline-variant bg-surface-container-low p-4 rounded text-center">
+                        <span class="font-label-caps text-[10px] text-outline block mb-1 font-mono">LATENCY</span>
+                        <span class="font-code-sm text-secondary font-mono">0.042ms</span>
+                    </div>
+                    <div class="border border-outline-variant bg-surface-container-low p-4 rounded text-center">
+                        <span class="font-label-caps text-[10px] text-outline block mb-1 font-mono">PRECISION</span>
+                        <span class="font-code-sm text-secondary font-mono">99.8%</span>
+                    </div>
+                    <div class="border border-outline-variant bg-surface-container-low p-4 rounded text-center">
+                        <span class="font-label-caps text-[10px] text-outline block mb-1 font-mono">ENGINES</span>
+                        <span class="font-code-sm text-secondary font-mono">128-CORE</span>
+                    </div>
+                    <div class="border border-outline-variant bg-surface-container-low p-4 rounded text-center">
+                        <span class="font-label-caps text-[10px] text-outline block mb-1 font-mono">PROTOCOL</span>
+                        <span class="font-code-sm text-secondary font-mono">V-TRUTH</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Grid Background Overlay -->
+            <div class="absolute inset-0 pointer-events-none opacity-[0.03]" style="background-image: linear-gradient(#adc7ff 1px, transparent 1px), linear-gradient(90deg, #adc7ff 1px, transparent 1px); background-size: 40px 40px;"></div>
+        </section>
+
+        <!-- SCREEN 2: DASHBOARD (NEURAL SCAN) -->
+        <section id="screen-dashboard" class="app-screen pt-24 pb-24 px-6 md:px-12 max-w-7xl mx-auto w-full">
+            <div class="flex flex-col gap-6">
+                <!-- Text Area Panel -->
+                <div class="relative bg-surface-container border border-outline-variant rounded-xl p-6 transition-all duration-300 overflow-hidden" id="editor-wrapper">
+                    <div class="scanning-line"></div>
+                    <label class="font-mono text-xs text-secondary mb-4 block">NEURAL ANALYZER // V2.4</label>
+                    <textarea class="w-full bg-transparent border-none text-on-surface text-lg focus:ring-0 resize-none min-h-[200px] placeholder:text-on-surface-variant/40 outline-none" id="news-text-input" placeholder="Paste news article here..."></textarea>
+                </div>
+                
+                <div class="flex justify-between items-center gap-4">
+                    <span id="scan-status" class="font-mono text-xs text-on-surface-variant italic">Waiting for input stream...</span>
+                    <button onclick="runDeepScan()" class="bg-surface-container border border-outline-variant hover:border-primary text-on-surface font-mono text-xs py-3 px-8 rounded-lg flex items-center gap-3 transition-all duration-200" id="scan-btn">
+                        ANALYZE ARTICLE
+                        <span class="material-symbols-outlined text-[18px]" id="scan-icon">sync</span>
+                    </button>
+                </div>
+
+                <!-- Deep Analysis Report Area -->
+                <div id="analysis-report" class="hidden mt-8 p-6 bg-surface-container border border-primary/50 rounded-xl transition-all">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="md:col-span-2 space-y-4">
+                            <h3 class="text-2xl font-bold text-primary">Truthness Audit Dossier</h3>
+                            
+                            <!-- Detailed Explanation Block -->
+                            <div id="dashboard-explanation-box" class="p-4 rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-2 transition-all">
+                                <h4 class="font-mono text-xs text-outline uppercase tracking-wider">VERIFICATION REASON & LOGIC:</h4>
+                                <p class="text-sm text-on-surface leading-relaxed" id="report-explanation-lbl"></p>
+                            </div>
+
+                            <p class="text-xs text-on-surface-variant italic" id="report-text-summary"></p>
+                            
+                            <!-- Key claims list -->
+                            <div class="space-y-3">
+                                <h4 class="font-mono text-xs text-outline">CRITICAL CLAIM VECTORS VERIFIED:</h4>
+                                <div id="report-claims" class="space-y-2"></div>
+                            </div>
+                        </div>
+                        <div class="space-y-6 flex flex-col items-center justify-center border-t md:border-t-0 md:border-l border-outline-variant pt-6 md:pt-0 md:pl-6">
+                            <div id="report-badge"></div>
+                            <div class="w-full space-y-2">
+                                <div class="flex justify-between font-mono text-xs">
+                                    <span>CONFIDENCE RATE</span>
+                                    <span id="report-confidence-lbl">0%</span>
+                                </div>
+                                <div class="h-2 w-full bg-surface-container-low rounded-full overflow-hidden">
+                                    <div id="report-confidence-bar" class="h-full bg-secondary" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            
+                            <!-- Extra stats -->
+                            <div class="w-full grid grid-cols-2 gap-4 text-center">
+                                <div class="p-2 bg-surface-container-low rounded border border-outline-variant">
+                                    <span class="block font-mono text-[9px] text-outline">BOTNET DENSITY</span>
+                                    <span id="metric-botnet" class="font-mono text-xs text-secondary">0%</span>
+                                </div>
+                                <div class="p-2 bg-surface-container-low rounded border border-outline-variant">
+                                    <span class="block font-mono text-[9px] text-outline">BIAS SCALE</span>
+                                    <span id="metric-bias" class="font-mono text-xs text-error">0%</span>
+                                </div>
+                            </div>
+
+                            <!-- True Factors Side Panel -->
+                            <div id="side-true-factors-box" class="hidden w-full p-4 bg-secondary/5 border border-secondary/35 rounded-xl text-left space-y-2">
+                                <h4 class="font-mono text-[10px] text-secondary font-bold flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-[12px] font-bold">fact_check</span> AUTHENTICITY FACTORS
+                                </h4>
+                                <p class="text-xs text-on-surface-variant leading-relaxed" id="side-true-factors-lbl"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Scans -->
+                <div class="mt-12">
+                    <div class="flex items-center justify-between mb-6 border-b border-outline-variant pb-2">
+                        <h2 class="text-lg md:text-xl font-bold text-primary">RECENT INTELLIGENCE SCANS</h2>
+                        <span class="font-mono text-xs text-on-surface-variant" id="scans-count-lbl">LOGGED ENTRIES: 3</span>
+                    </div>
+                    <div id="scans-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Dynamic items go here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 3: INTEL MAP -->
+        <section id="screen-intel" class="app-screen pt-24 pb-24 px-6 md:px-12 max-w-7xl mx-auto w-full">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl">
+                    <p class="font-mono text-[10px] text-outline uppercase mb-1">Global Scans</p>
+                    <p class="font-mono text-primary text-lg" id="map-scan-count">1,248,336</p>
+                </div>
+                <div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl">
+                    <p class="font-mono text-[10px] text-error uppercase mb-1">Critical Threats</p>
+                    <p class="font-mono text-error text-lg">42,903</p>
+                </div>
+                <div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl">
+                    <p class="font-mono text-[10px] text-secondary uppercase mb-1">Active Vectors</p>
+                    <p class="font-mono text-secondary text-lg">312</p>
+                </div>
+                <div class="bg-surface-container-low border border-outline-variant p-4 rounded-xl">
+                    <p class="font-mono text-[10px] text-primary uppercase mb-1">System Sync</p>
+                    <p class="font-mono text-primary text-lg">99.8%</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                <!-- 3D Globe Container -->
+                <div class="lg:col-span-3 h-[450px] md:h-[550px] relative bg-surface-container border border-outline-variant rounded-2xl overflow-hidden shadow-2xl">
+                    <div id="threejs-container-globe" class="w-full h-full"></div>
+                    
+                    <!-- Overlay Legend -->
+                    <div class="absolute top-4 right-4 bg-surface/80 backdrop-blur-md border border-outline-variant p-3 rounded-xl w-40 shadow-xl z-20">
+                        <h3 class="font-mono text-[9px] text-primary mb-2">INTEL LEGEND</h3>
+                        <div class="space-y-1.5 font-mono text-[10px]">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-error shadow-[0_0_8px_#ffb4ab]"></span>
+                                <span class="text-on-surface-variant">Critical Threat</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-secondary shadow-[0_0_8px_#43ecdb]"></span>
+                                <span class="text-on-surface-variant">High Suspect</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_#adc7ff]"></span>
+                                <span class="text-on-surface-variant">Neutral Node</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Popover details (Dossier popover) -->
+                    <div id="globe-popover" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-surface-container/95 backdrop-blur-xl border border-primary/50 p-6 rounded-2xl w-72 shadow-2xl z-30 transition-all">
+                        <div class="flex justify-between items-center mb-4">
+                            <span id="popover-risk" class="px-2 py-0.5 rounded text-[10px] font-bold font-mono border">CRITICAL</span>
+                            <button onclick="closeGlobePopover()" class="text-outline hover:text-on-surface">
+                                <span class="material-symbols-outlined text-[18px]">close</span>
+                            </button>
+                        </div>
+                        <h3 id="popover-title" class="text-lg font-bold text-primary mb-2">United States</h3>
+                        <p id="popover-desc" class="text-xs text-on-surface-variant mb-4">Clicking this node has synchronized the regional vector feeds.</p>
+                        <button onclick="queryDossierFromPopover()" class="w-full py-2 bg-primary text-on-primary font-mono text-xs rounded-lg hover:brightness-110">
+                            FETCH LOCAL FEED
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dossier Feeds -->
+                <div class="lg:col-span-2 flex flex-col h-[450px] md:h-[550px]">
+                    <h3 class="text-lg font-bold text-primary mb-4 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-secondary">feed</span>
+                        Local Dossier: <span id="active-country-lbl">United States</span>
+                    </h3>
+                    
+                    <div id="dossier-items" class="flex-grow overflow-y-auto space-y-3 pr-2 custom-scrollbar">
+                        <!-- Dossier articles render here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 4: GLOBAL MAP & NEWS VERIFICATION -->
+        <section id="screen-global" class="app-screen hidden pt-24 pb-24 px-6 md:px-12 max-w-7xl mx-auto w-full">
+            <!-- Intro Banner -->
+            <div class="bg-surface-container border border-outline-variant rounded-2xl p-6 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-lg">
+                <div class="space-y-2 max-w-2xl">
+                    <span class="font-mono text-xs text-secondary tracking-widest uppercase">GLOBAL REAL-TIME FEED // V-TRUTH</span>
+                    <h2 class="text-2xl md:text-3xl font-bold text-primary font-mono">REGIONAL NEWS VERIFICATION VAULT</h2>
+                    <p class="text-sm text-on-surface-variant leading-relaxed">
+                        Interactive threat intelligence map. Use the map to zoom, select any country, and fetch live local news signals. Each signal is audited through Google Gemini AI to analyze verification claims, factual alignment, and source authority.
+                    </p>
+                </div>
+                <div class="flex items-center gap-4 bg-surface-container-low p-4 rounded-xl border border-outline-variant/60">
+                    <span class="material-symbols-outlined text-secondary text-3xl animate-pulse">language</span>
+                    <div>
+                        <p class="font-mono text-[10px] text-outline">CURRENT ACTIVE NODE</p>
+                        <p class="font-mono text-sm text-on-surface font-bold uppercase" id="current-global-node-lbl">WORLD (GLOBAL FEED)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Leaflet Map Container -->
+            <div class="bg-surface-container border border-outline-variant rounded-2xl p-4 mb-8 shadow-2xl relative">
+                <div class="absolute top-6 left-6 z-[1000] bg-surface/90 backdrop-blur-md border border-outline-variant px-3 py-1.5 rounded-lg text-xs font-mono flex items-center gap-2 text-on-surface-variant">
+                    <span class="w-2.5 h-2.5 rounded-full bg-secondary glow-teal animate-pulse"></span>
+                    <span>CLICK ANY COUNTRY ON MAP TO FOCUS SCAN</span>
+                </div>
+                <div id="leaflet-map" class="w-full h-[450px] rounded-xl border border-outline-variant/60 bg-surface-container-low overflow-hidden" style="z-index: 1;"></div>
+            </div>
+
+            <!-- News Grid Section -->
+            <div class="space-y-6">
+                <div class="flex justify-between items-center border-b border-outline-variant/60 pb-3">
+                    <h3 class="text-xl font-bold text-primary flex items-center gap-2">
+                        <span class="material-symbols-outlined text-secondary">verified_user</span>
+                        Verification Feed: <span id="global-feed-title" class="text-on-surface font-semibold font-mono">WORLDWIDE</span>
+                    </h3>
+                    <span class="font-mono text-xs text-on-surface-variant" id="global-articles-count">LOADING SIGNALS...</span>
+                </div>
+                
+                <div id="global-news-grid" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    <!-- Cards will be dynamically inserted here -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Modal for article details -->
+        <div id="global-modal" class="hidden fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4 z-[99999] transition-all duration-300">
+            <div class="bg-surface-container border border-outline-variant max-w-lg w-full rounded-2xl p-6 shadow-2xl space-y-6 overflow-y-auto max-h-[85vh] transform scale-100 transition-transform">
+                <div class="flex justify-between items-start border-b border-outline-variant pb-4">
+                    <div>
+                        <h3 id="modal-title" class="text-lg font-bold text-primary line-clamp-2"></h3>
+                        <p id="modal-source" class="text-xs text-outline mt-1 font-mono uppercase"></p>
+                    </div>
+                    <button onclick="document.getElementById('global-modal').classList.add('hidden')" class="text-outline hover:text-on-surface bg-surface-container-high hover:bg-outline-variant/40 p-1.5 rounded-lg transition-all">
+                        <span class="material-symbols-outlined text-[20px]">close</span>
+                    </button>
+                </div>
+                
+                <!-- Status Alert Box -->
+                <div id="modal-verdict-alert" class="p-4 rounded-xl border flex items-start gap-3">
+                    <span id="modal-verdict-icon" class="material-symbols-outlined text-2xl"></span>
+                    <div class="space-y-1">
+                        <h4 id="modal-verdict-title" class="font-bold text-sm"></h4>
+                        <p id="modal-verdict-desc" class="text-xs text-on-surface-variant"></p>
+                    </div>
+                </div>
+
+                <!-- Metrics / Confidence -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-surface-container-low border border-outline-variant p-3 rounded-xl flex flex-col justify-center">
+                        <span class="font-mono text-[9px] text-outline uppercase block mb-1">FACT AUDIT CONFIDENCE</span>
+                        <div class="flex items-center gap-2">
+                            <span id="modal-confidence-lbl" class="font-mono text-sm text-secondary font-bold">0%</span>
+                            <div class="h-1.5 flex-grow bg-surface-container rounded-full overflow-hidden">
+                                <div id="modal-confidence-bar" class="h-full bg-secondary" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-surface-container-low border border-outline-variant p-3 rounded-xl flex flex-col justify-center text-center">
+                        <span class="font-mono text-[9px] text-outline uppercase block mb-1">AUDITED BY</span>
+                        <span id="modal-verbatim-lbl" class="font-mono text-xs text-secondary font-bold flex items-center justify-center gap-1">
+                            <span class="material-symbols-outlined text-[12px]">auto_awesome</span> GEMINI AI
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Explanation / Reason -->
+                <div class="space-y-2">
+                    <h4 class="font-mono text-xs text-outline uppercase">EXPLANATORY EVIDENCE DECRYPTED:</h4>
+                    <div class="p-4 bg-surface-container-low border border-outline-variant/60 rounded-xl">
+                        <p id="modal-explanation" class="text-sm text-on-surface-variant leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex gap-4 pt-2">
+                    <a id="modal-url-btn" target="_blank" href="#" class="flex-1 py-2.5 bg-surface-container-high hover:bg-outline-variant/40 border border-outline-variant text-on-surface font-mono text-xs rounded-lg flex items-center justify-center gap-2 transition-all">
+                        <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                        ORIGINAL SOURCE
+                    </a>
+                    <button onclick="document.getElementById('global-modal').classList.add('hidden')" class="flex-1 py-2.5 bg-secondary text-on-secondary font-mono text-xs rounded-lg hover:brightness-110 transition-all">
+                        DISMISS DOSSIER
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 5: PROFILE & SETTINGS -->
+        <section id="screen-profile" class="app-screen pt-24 pb-24 px-6 md:px-12 max-w-7xl mx-auto w-full">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+                <!-- Left: Identity Details -->
+                <div class="md:col-span-4 space-y-6">
+                    <!-- Bio identity card -->
+                    <div class="bg-surface-container-low border border-outline-variant p-6 rounded-xl relative overflow-hidden">
+                        <div class="flex items-center gap-4 mb-6">
+                            <div class="relative group cursor-pointer" onclick="openEditProfileModal()">
+                                <div class="w-20 h-20 border-2 border-secondary p-1 rounded-xl overflow-hidden relative">
+                                    <img id="profile-avatar-lbl" class="w-full h-full object-cover rounded" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC4mKLFLf3l-7N9PrYAonG3HzLRKlRoxhyYd-ZeZOe0RRQMDdvAHIgjGF2d1FgZcMczjLGJyalxfP13KQCcNHm4SYw9o7ndVTGyVnqAlwwn6JfVCgVLe2zdV5fzVgFom96_cPPqRsspntf7vbLy5dZEuowTjYrbogwjOya4-ysqTTd8DZOtAwT_grMe2lHPLKL8MwBvmPlFhzZtBKnwKeQiWt-sbrugkDHW_c9YA264zpF6AK0kInk1A7t-SJhl_RXMMINmhPNYPG4I">
+                                    <!-- Hover Pencil Overlay -->
+                                    <div class="absolute inset-0 bg-background/70 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-200">
+                                        <span class="material-symbols-outlined text-secondary text-sm">edit</span>
+                                    </div>
+                                </div>
+                                <div id="profile-clearance-badge" class="absolute -bottom-2 -right-2 bg-secondary text-on-secondary px-2 py-0.5 rounded-full font-mono text-[9px] font-bold">L4</div>
+                            </div>
+                            <div>
+                                <h2 id="profile-username-lbl" class="text-xl font-bold text-primary mb-1">ANALYST_729</h2>
+                                <p id="profile-clearance-lbl" class="font-mono text-[10px] text-on-surface-variant uppercase tracking-widest">SENIOR CLEARANCE // ACTIVE</p>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-outline-variant/30 pt-4 space-y-3 font-mono text-xs">
+                            <div class="flex justify-between">
+                                <span class="text-on-surface-variant">NODE LOCATION</span>
+                                <span id="profile-location-lbl" class="text-secondary">SEATTLE_VAULT_04</span>
+                            </div>
+                        </div>
+
+                        <button onclick="openEditProfileModal()" class="w-full mt-6 py-2 bg-secondary/10 hover:bg-secondary/20 border border-secondary text-secondary font-mono text-xs rounded-lg transition-all">
+                            EDIT IDENTITY
+                        </button>
+                    </div>
+
+                    <!-- Local node health status -->
+                    <div class="bg-surface-container-low border border-outline-variant p-6 rounded-xl">
+                        <h3 class="font-mono text-xs text-on-surface mb-4 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-[18px]">dns</span>
+                            LOCAL NODE STATUS
+                        </h3>
+                        <div class="space-y-3 font-mono text-xs">
+                            <div class="p-3 bg-surface-container rounded border border-outline-variant/40 flex items-center gap-3">
+                                <span class="w-2 h-2 rounded-full bg-secondary glow-teal animate-pulse"></span>
+                                <div>
+                                    <p class="text-[9px] text-on-surface-variant">PRIMARY UPLINK</p>
+                                    <p class="text-on-surface font-bold">CONNECTED // 10.4gbps</p>
+                                </div>
+                            </div>
+                            <div class="p-3 bg-surface-container rounded border border-outline-variant/40 flex items-center gap-3">
+                                <span class="w-2 h-2 rounded-full bg-secondary glow-teal"></span>
+                                <div>
+                                    <p class="text-[9px] text-on-surface-variant">NEURAL ENGINE</p>
+                                    <p class="text-on-surface font-bold">ACTIVE // 98% LOAD</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Settings Panel -->
+                <div class="md:col-span-8 space-y-6">
+                    <div class="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
+                        <!-- Settings Header -->
+                        <div class="px-6 py-4 bg-surface-container-high border-b border-outline-variant flex items-center gap-3">
+                            <span class="material-symbols-outlined text-secondary">security</span>
+                            <h3 class="font-mono text-xs text-on-surface">SECURITY PROTOCOLS & DECISION THRESHOLDS</h3>
+                        </div>
+
+                        <!-- Settings Form Body -->
+                        <div class="p-6 space-y-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <!-- Encryption Protocol Switch -->
+                                <div class="p-4 bg-surface-container-low border border-outline-variant/60 rounded-lg flex justify-between items-start">
+                                    <div class="space-y-1">
+                                        <h4 class="text-sm font-bold text-on-surface">AES-256 E2E Encryption</h4>
+                                        <p class="text-xs text-on-surface-variant">Encrypt scans at rest and during transit.</p>
+                                    </div>
+                                    <input type="checkbox" id="settings-aes" class="rounded border-outline-variant bg-surface text-secondary focus:ring-secondary" checked>
+                                </div>
+
+                                <!-- Hardware Key Switch -->
+                                <div class="p-4 bg-surface-container-low border border-outline-variant/60 rounded-lg flex justify-between items-start">
+                                    <div class="space-y-1">
+                                        <h4 class="text-sm font-bold text-on-surface">Enforce Hardware 2FA</h4>
+                                        <p class="text-xs text-on-surface-variant">Require security keys for clearing cache vault.</p>
+                                    </div>
+                                    <input type="checkbox" id="settings-2fa" class="rounded border-outline-variant bg-surface text-secondary focus:ring-secondary" checked>
+                                </div>
+                            </div>
+
+                            <!-- Decision Threshold Slider -->
+                            <div class="space-y-2">
+                                <div class="flex justify-between text-xs font-mono">
+                                    <span>NEURAL CLASSIFICATION HYPER-THRESHOLD</span>
+                                    <span id="threshold-val-lbl">70%</span>
+                                </div>
+                                <input type="range" id="settings-threshold" min="50" max="95" value="70" oninput="document.getElementById('threshold-val-lbl').textContent = this.value + '%'" class="w-full h-1 bg-surface-container-low rounded-lg appearance-none cursor-pointer accent-secondary">
+                                <p class="text-[10px] text-on-surface-variant">Adjusts the minimum model confidence threshold required to verify articles as authentic.</p>
+                            </div>
+
+                            <!-- Botnet Detection Scale -->
+                            <div class="space-y-2">
+                                <div class="flex justify-between text-xs font-mono">
+                                    <span>BOTNET AMPLIFICATION BIAS SCALE</span>
+                                    <span id="bias-val-lbl">65%</span>
+                                </div>
+                                <input type="range" id="settings-bias" min="30" max="90" value="65" oninput="document.getElementById('bias-val-lbl').textContent = this.value + '%'" class="w-full h-1 bg-surface-container-low rounded-lg appearance-none cursor-pointer accent-secondary">
+                                <p class="text-[10px] text-on-surface-variant">Specifies the weight modifier applied to sensationalist linguistic parameters.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Realtime logs terminal -->
+                    <div class="bg-surface-container-low border border-outline-variant p-6 rounded-xl space-y-4">
+                        <h3 class="font-mono text-xs text-on-surface">SESSION LOG // LIVE INTEGRITY FEED</h3>
+                        <div id="profile-terminal" class="bg-surface-container-lowest p-4 rounded border border-outline-variant/60 font-mono text-xs text-on-surface-variant h-40 overflow-y-auto terminal-scroll space-y-1">
+                            <p class="text-secondary font-bold">[SYSTEM_LOG INITIALIZED]</p>
+                            <p><span class="text-primary">&gt;</span> RSA-4096 ROOT HANDSHAKE COMPLETE</p>
+                            <p><span class="text-primary">&gt;</span> VERIFYING MESH NODES...</p>
+                            <p><span class="text-primary">&gt;</span> DAEMON PORT 5000 SYNCING STATS</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Edit Modal Overlay -->
+            <div id="edit-profile-modal" class="hidden fixed inset-0 z-[99999] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+                <div class="bg-surface-container border border-primary/50 max-w-md w-full rounded-2xl p-6 shadow-2xl space-y-6">
+                    <h3 class="text-xl font-bold text-primary border-b border-outline-variant/40 pb-2">Edit Analyst Identity</h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-mono text-outline mb-2">ANALYST USERNAME</label>
+                            <input type="text" id="edit-username" class="w-full bg-surface border border-outline-variant rounded-lg p-2.5 text-sm text-on-surface focus:ring-secondary focus:border-secondary">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono text-outline mb-2">SECURE VAULT LOCATION</label>
+                            <input type="text" id="edit-location" class="w-full bg-surface border border-outline-variant rounded-lg p-2.5 text-sm text-on-surface focus:ring-secondary focus:border-secondary">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono text-outline mb-2">SELECT BIOMETRIC AVATAR PRESET</label>
+                            <div class="grid grid-cols-4 gap-2 mb-3">
+                                <button type="button" onclick="setEditAvatarPreset('https://api.dicebear.com/7.x/bottts/svg?seed=Security')" class="p-1 border border-outline-variant hover:border-secondary rounded-lg bg-surface flex items-center justify-center focus:outline-none overflow-hidden h-12 w-12 transition-all">
+                                    <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Security" class="w-10 h-10 object-contain">
+                                </button>
+                                <button type="button" onclick="setEditAvatarPreset('https://api.dicebear.com/7.x/bottts/svg?seed=Analyst')" class="p-1 border border-outline-variant hover:border-secondary rounded-lg bg-surface flex items-center justify-center focus:outline-none overflow-hidden h-12 w-12 transition-all">
+                                    <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Analyst" class="w-10 h-10 object-contain">
+                                </button>
+                                <button type="button" onclick="setEditAvatarPreset('https://api.dicebear.com/7.x/bottts/svg?seed=Sentinel')" class="p-1 border border-outline-variant hover:border-secondary rounded-lg bg-surface flex items-center justify-center focus:outline-none overflow-hidden h-12 w-12 transition-all">
+                                    <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Sentinel" class="w-10 h-10 object-contain">
+                                </button>
+                                <button type="button" onclick="setEditAvatarPreset('https://api.dicebear.com/7.x/bottts/svg?seed=Truth')" class="p-1 border border-outline-variant hover:border-secondary rounded-lg bg-surface flex items-center justify-center focus:outline-none overflow-hidden h-12 w-12 transition-all">
+                                    <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Truth" class="w-10 h-10 object-contain">
+                                </button>
+                             </div>
+                             <label class="block text-xs font-mono text-outline mb-2">OR ENTER CUSTOM URL</label>
+                             <input type="text" id="edit-avatar" class="w-full bg-surface border border-outline-variant rounded-lg p-2.5 text-sm text-on-surface focus:ring-secondary focus:border-secondary">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-mono text-outline mb-2">CLEARANCE RATIO</label>
+                            <select id="edit-clearance" class="w-full bg-surface border border-outline-variant rounded-lg p-2.5 text-sm text-on-surface focus:ring-secondary focus:border-secondary">
+                                <option value="L1">Level 1 Clearance</option>
+                                <option value="L2">Level 2 Clearance</option>
+                                <option value="L3">Level 3 Clearance</option>
+                                <option value="L4" selected>Level 4 Clearance (Senior)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-4 pt-2">
+                        <button onclick="closeEditProfileModal()" class="flex-1 py-2 border border-outline-variant hover:bg-surface-container-high text-on-surface font-mono text-xs rounded-lg transition-all">
+                            CANCEL
+                        </button>
+                        <button onclick="saveProfile()" class="flex-1 py-2 bg-secondary text-on-secondary font-mono text-xs rounded-lg hover:brightness-110 transition-all">
+                            COMMIT CHANGES
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Bottom Navigation Bar (Common for Dashboard/Intel/Profile) -->
+    <nav id="common-nav" class="hidden fixed bottom-0 w-full z-50 bg-surface-container border-t border-outline-variant shadow-[0_-8px_24px_rgba(0,0,0,0.5)] flex justify-center rounded-t-2xl">
+        <div class="flex justify-around items-center w-full max-w-xl h-16">
+            <button onclick="switchScreen('dashboard')" id="nav-scan" class="nav-item active flex flex-col items-center justify-center text-on-surface-variant hover:text-secondary transition-all">
+                <span class="material-symbols-outlined">qr_code_scanner</span>
+                <span class="font-mono text-[10px] mt-0.5">Scan</span>
+            </button>
+            <button onclick="switchScreen('intel')" id="nav-intel" class="nav-item flex flex-col items-center justify-center text-on-surface-variant hover:text-secondary transition-all">
+                <span class="material-symbols-outlined">insights</span>
+                <span class="font-mono text-[10px] mt-0.5">Intel</span>
+            </button>
+        <button onclick="switchScreen('global')" id="nav-global" class="nav-item flex flex-col items-center justify-center text-on-surface-variant hover:text-secondary transition-all"><span class="material-symbols-outlined">public</span><span class="font-mono text-[10px] mt-0.5">Global</span></button>
+        <button onclick="switchScreen('profile')" id="nav-profile" class="nav-item flex flex-col items-center justify-center text-on-surface-variant hover:text-secondary transition-all"><span class="material-symbols-outlined">person</span><span class="font-mono text-[10px] mt-0.5">Identity</span></button>
+        </div>
+    </nav>
+
+    <!-- JS Scripts -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
